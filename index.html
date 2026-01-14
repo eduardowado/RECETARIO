@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Recetario Gourmet</title>
+  
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+  <style>
+    body { font-family: 'Poppins', sans-serif; background-color: #f8f9fa; padding-bottom: 80px; -webkit-tap-highlight-color: transparent; }
+    .navbar { background: white; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .navbar-brand { font-weight: 600; color: #333; letter-spacing: 0.5px; }
+    
+    /* Tarjetas */
+    .recipe-card { border: none; border-radius: 15px; background: white; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; overflow: hidden; transition: transform 0.2s; cursor: pointer; }
+    .recipe-card:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+    .card-img-top { height: 200px; object-fit: cover; width: 100%; background-color: #eee; }
+    .card-body { padding: 15px; }
+    .card-title { font-weight: 600; color: #2c3e50; font-size: 1.1rem; }
+    .badge-float { position: absolute; top: 10px; right: 10px; padding: 5px 12px; border-radius: 20px; font-size: 0.7rem; font-weight: 600; color: white; background: rgba(0,0,0,0.6); backdrop-filter: blur(4px); }
+    
+    /* Loaders */
+    #loader { position: fixed; top:0; left:0; width:100%; height:100%; background:white; z-index:9999; display:flex; justify-content:center; align-items:center; flex-direction: column; }
+    #upload-loader { display:none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:10000; flex-direction:column; justify-content:center; align-items:center; color:white; text-align: center;}
+    
+    /* Utilidades */
+    .hidden { display: none !important; }
+    .ingrediente-pill { background: #eef2f5; color: #555; border-radius: 50px; padding: 4px 12px; font-size: 0.85rem; margin: 2px; display: inline-block; }
+    .step-box { border-left: 3px solid #198754; padding-left: 15px; margin-bottom: 15px; }
+    #suggestions { position: absolute; z-index: 1000; width: 95%; max-height: 200px; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.1); border-radius: 10px; background:white; }
+    
+    /* Tabla Admin */
+    .user-row { cursor: pointer; transition: background 0.2s; }
+    .user-row:hover { background-color: #f1f1f1; }
+    .status-dot { height: 10px; width: 10px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+    .dot-active { background-color: #198754; }
+    .dot-pending { background-color: #ffc107; }
+  </style>
+</head>
+<body>
+
+<div id="loader"><div class="spinner-border text-dark" role="status"></div><p class="mt-2 text-muted small">Conectando...</p></div>
+<div id="upload-loader"><div class="spinner-border text-light mb-3"></div><h5 class="fw-light" id="loader-msg">Procesando...</h5></div>
+
+<nav class="navbar sticky-top">
+  <div class="container-fluid d-flex justify-content-between align-items-center">
+    <span class="navbar-brand mb-0"><i class="fa-solid fa-utensils me-2 text-warning"></i>RECETARIO PRO</span>
+    <div id="userNav" class="d-flex align-items-center hidden">
+      <button id="btnAdminPanel" class="btn btn-sm btn-outline-primary rounded-pill me-2 hidden" onclick="showAdminPanel()">
+        <i class="fa-solid fa-users-gear"></i> Admin
+      </button>
+      <span class="small me-2 text-muted d-none d-sm-block" id="userDisplay"></span>
+      <button class="btn btn-sm btn-outline-dark rounded-pill" onclick="logout()"><i class="fa-solid fa-right-from-bracket"></i></button>
+    </div>
+  </div>
+</nav>
+
+<div class="container mt-4">
+
+  <div id="view-login">
+    <div class="row justify-content-center">
+      <div class="col-md-5 col-lg-4">
+        <div class="card border-0 shadow-lg p-4 mt-4 text-center">
+          <div class="mb-3 text-warning"><i class="fa-solid fa-carrot fa-3x"></i></div>
+          <h4 class="fw-bold mb-4">Bienvenido Chef</h4>
+          <ul class="nav nav-pills nav-fill mb-3 bg-light rounded p-1" role="tablist">
+            <li class="nav-item"><button class="nav-link active rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-login">Entrar</button></li>
+            <li class="nav-item"><button class="nav-link rounded-pill" data-bs-toggle="pill" data-bs-target="#tab-register">Registro</button></li>
+          </ul>
+          <div class="tab-content">
+            <div class="tab-pane fade show active" id="tab-login">
+              <input type="text" id="logUser" class="form-control mb-3 py-2" placeholder="Usuario">
+              <input type="password" id="logPass" class="form-control mb-3 py-2" placeholder="Contraseña">
+              <button class="btn btn-dark w-100 rounded-pill py-2 fw-bold" onclick="doLogin()">INICIAR SESIÓN</button>
+            </div>
+            <div class="tab-pane fade" id="tab-register">
+              <input type="text" id="regUser" class="form-control mb-2 py-2" placeholder="Nuevo Usuario">
+              <input type="email" id="regEmail" class="form-control mb-2 py-2" placeholder="Correo">
+              <input type="password" id="regPass" class="form-control mb-2 py-2" placeholder="Contraseña">
+              <button class="btn btn-warning w-100 rounded-pill py-2 fw-bold text-white" onclick="doRegister()">CREAR CUENTA</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="view-dashboard" class="hidden">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <h5 class="fw-bold text-dark m-0">Mis Recetas</h5>
+      <button class="btn btn-dark rounded-pill shadow-sm" onclick="showNewRecipeForm()"><i class="fa-solid fa-plus me-1"></i> Nueva</button>
+    </div>
+    <div class="input-group mb-4 shadow-sm">
+      <span class="input-group-text bg-white border-end-0"><i class="fa-solid fa-search text-muted"></i></span>
+      <input type="text" class="form-control border-start-0 py-2" id="searchRecipe" placeholder="Buscar..." onkeyup="filterRecipes()">
+    </div>
+    <div class="row" id="recipesContainer"></div>
+  </div>
+
+  <div id="view-new-recipe" class="hidden">
+    <button class="btn btn-link text-dark text-decoration-none mb-3 px-0" onclick="showDashboard()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
+    <div class="card border-0 shadow-sm p-3">
+      <h5 class="fw-bold mb-3 text-warning" id="formTitle">Crear Nuevo Platillo</h5>
+      <div class="mb-4 text-center bg-light rounded p-3 border border-dashed">
+        <label class="btn btn-outline-secondary btn-sm rounded-pill mb-2">
+          <i class="fa-solid fa-camera me-2"></i> Subir Foto
+          <input type="file" id="recetaFoto" accept="image/*" hidden onchange="previewImage(this)">
+        </label>
+        <div id="previewContainer" class="hidden mt-2 position-relative">
+          <img id="previewImg" src="" class="img-fluid rounded shadow-sm" style="max-height: 200px;">
+          <button class="btn btn-sm btn-danger rounded-circle position-absolute top-0 end-0 m-1" onclick="clearImage()" style="width:30px;height:30px;padding:0;">×</button>
+        </div>
+      </div>
+      <div class="form-floating mb-3"><input type="text" class="form-control" id="recetaNombre" placeholder="Nombre"><label>Nombre del Platillo</label></div>
+      <h6 class="fw-bold mt-4 mb-2">Ingredientes</h6>
+      <div class="card bg-light border-0 p-3 mb-3">
+        <div class="row g-2 relative">
+          <div class="col-12 position-relative"><input type="text" id="ingNombre" class="form-control" placeholder="Buscar..." autocomplete="off"><div id="suggestions" class="list-group hidden"></div></div>
+          <div class="col-4"><input type="number" id="ingCant" class="form-control" placeholder="Cant."></div>
+          <div class="col-5"><select id="ingMedida" class="form-select"><option value="pza">Pza</option><option value="gr">Gr</option><option value="kg">Kg</option><option value="ml">ml</option><option value="taza">Taza</option><option value="cda">Cda</option><option value="cdita">Cdita</option><option value="al gusto">Al gusto</option></select></div>
+          <div class="col-3"><button class="btn btn-warning w-100 text-white" onclick="addIngredient()"><i class="fa-solid fa-plus"></i></button></div>
+        </div>
+        <ul id="tempIngList" class="list-group mt-3 small"></ul>
+      </div>
+      <h6 class="fw-bold mt-4 mb-2">Instrucciones</h6>
+      <div class="card bg-light border-0 p-3 mb-4">
+        <input type="text" id="stepSection" class="form-control mb-2 fw-bold" placeholder="Título (Ej: Salsa)">
+        <textarea id="stepDesc" class="form-control mb-2" rows="2" placeholder="Paso..."></textarea>
+        <button class="btn btn-secondary btn-sm w-100 mb-3" onclick="addStep()">Agregar Paso</button>
+        <div id="tempStepList" class="small"></div>
+      </div>
+      <button id="btnGuardarReceta" class="btn btn-dark w-100 py-3 rounded-pill fw-bold shadow" onclick="saveRecipe()">GUARDAR</button>
+    </div>
+  </div>
+  
+  <div id="view-admin" class="hidden">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+       <h4 class="fw-bold m-0"><i class="fa-solid fa-users-gear text-primary"></i> Usuarios</h4>
+       <button class="btn btn-outline-secondary btn-sm" onclick="showDashboard()"><i class="fa-solid fa-arrow-left"></i> Volver</button>
+    </div>
+    <div class="card border-0 shadow-sm">
+       <div class="card-body p-0">
+          <div class="table-responsive">
+             <table class="table table-hover mb-0 align-middle">
+                <thead class="table-light"><tr><th>Usuario</th><th>Estado</th><th>Rol</th><th>Acción</th></tr></thead>
+                <tbody id="adminUserTable"><tr><td colspan="4" class="text-center py-4">Cargando...</td></tr></tbody>
+             </table>
+          </div>
+       </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalRecipe" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header border-0"><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body p-0">
+          <img id="modalImg" src="" class="w-100" style="height:300px; object-fit:cover;">
+          <div class="p-4">
+            <h2 id="modalTitle" class="fw-bold mb-2"></h2>
+            <p class="text-muted mb-4"><i class="fa-solid fa-user-circle"></i> Receta de: <span id="modalAuthor"></span></p>
+            <h5 class="fw-bold text-warning">Ingredientes</h5><div id="modalIngredientes" class="mb-4 d-flex flex-wrap"></div>
+            <h5 class="fw-bold text-warning">Preparación</h5><div id="modalPasos"></div>
+          </div>
+        </div>
+        <div class="modal-footer border-0" id="modalFooter">
+           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal fade" id="modalAdminAction" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Gestionar Usuario</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body text-center">
+           <h4 id="adminModalUser" class="fw-bold mb-1"></h4>
+           <div class="d-grid gap-2 mb-3">
+             <button class="btn btn-success" onclick="executeAdminAction('ACTIVAR')">Activar (Permitir Acceso)</button>
+             <button class="btn btn-warning text-white" onclick="executeAdminAction('DESACTIVAR')">Poner en Pendiente</button>
+           </div>
+           <button class="btn btn-danger w-100" onclick="executeAdminAction('BORRAR')">ELIMINAR USUARIO</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/browser-image-compression@latest/dist/browser-image-compression.js"></script>
+
+<script>
+  // ⚠️⚠️ TU URL API (NO MODIFICAR) ⚠️⚠️
+  const API_URL = "https://script.google.com/macros/s/AKfycbxwkTwFBpGtNyE9gpqaXGGw_NsV2I9WSrLV9JOXp_3FRAePcRKUAezdPkoM2-t3LGnd/exec";
+
+  // VARIABLES GLOBALES
+  let currentUser = null;
+  let currentUserRole = "USER";
+  let allIngredients = [];
+  let currentRecipe = { ings: [], steps: [] };
+  let recipesCache = [];
+  let selectedUserForAdmin = "";
+  let editingRecipeId = null;
+
+  // FUNCIÓN CENTRAL PARA LLAMAR A LA API
+  async function callApi(payload) {
+    try {
+      const response = await fetch(API_URL, { method: 'POST', body: JSON.stringify(payload) });
+      return await response.json();
+    } catch (error) {
+      alert("Error de conexión. Verifica tu internet.");
+      return { status: "error" };
+    }
+  }
+
+  // INICIO
+  window.onload = async function() {
+    const res = await callApi({ action: "getIngredients" });
+    if(res.status === "success") {
+        allIngredients = res.data;
+        document.getElementById('loader').classList.add('hidden');
+    }
+  };
+
+  // NAVEGACIÓN
+  function showDashboard() {
+    document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+    document.getElementById('view-dashboard').classList.remove('hidden');
+    document.getElementById('userNav').classList.remove('hidden');
+    document.getElementById('userDisplay').innerText = currentUser;
+    loadRecipes();
+  }
+  
+  function showNewRecipeForm() {
+    document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+    document.getElementById('view-new-recipe').classList.remove('hidden');
+    
+    // MODO NUEVO (RESET)
+    editingRecipeId = null;
+    document.getElementById('formTitle').innerText = "Crear Nuevo Platillo";
+    document.getElementById('btnGuardarReceta').innerText = "GUARDAR RECETA";
+    
+    currentRecipe = { ings: [], steps: [] };
+    document.getElementById('recetaNombre').value = "";
+    clearImage();
+    updateIngListUI();
+    updateStepListUI();
+  }
+
+  // EDICIÓN DE RECETA (CARGAR DATOS)
+  function loadRecipeForEdit(r) {
+    bootstrap.Modal.getInstance(document.getElementById('modalRecipe')).hide();
+    document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+    document.getElementById('view-new-recipe').classList.remove('hidden');
+    
+    // MODO EDICIÓN
+    editingRecipeId = r.id;
+    document.getElementById('formTitle').innerText = "Editar: " + r.nombre;
+    document.getElementById('btnGuardarReceta').innerText = "ACTUALIZAR CAMBIOS";
+    
+    document.getElementById('recetaNombre').value = r.nombre;
+    if(r.foto && r.foto.length > 5) {
+       document.getElementById('previewImg').src = r.foto;
+       document.getElementById('previewContainer').classList.remove('hidden');
+    }
+    
+    currentRecipe.ings = r.ingredientes;
+    currentRecipe.steps = r.instrucciones;
+    updateIngListUI();
+    updateStepListUI();
+  }
+
+  // LOGIN
+  async function doLogin() {
+    let u = document.getElementById('logUser').value;
+    let p = document.getElementById('logPass').value;
+    let btn = event.target; btn.innerText = "Verificando..."; btn.disabled = true;
+
+    const res = await callApi({ action: "login", usuario: u, pass: p });
+    btn.innerText = "INICIAR SESIÓN"; btn.disabled = false;
+
+    if(res.status === "success") { 
+      currentUser = u;
+      currentUserRole = res.role;
+      // Mostrar Botón Admin si corresponde
+      if(currentUserRole === "ADMIN") document.getElementById('btnAdminPanel').classList.remove('hidden');
+      else document.getElementById('btnAdminPanel').classList.add('hidden');
+      
+      showDashboard(); 
+    } else if (res.status === "no_active") {
+      alert("🔒 CUENTA PENDIENTE.\nTu registro fue recibido pero el Administrador aún no lo activa.\nTe llegará un correo cuando seas aceptado.");
+    } else { 
+      alert("❌ Usuario o contraseña incorrectos."); 
+    }
+  }
+
+  function logout() { location.reload(); }
+  
+  // REGISTRO CON VALIDACIÓN
+  async function doRegister() {
+    let u = document.getElementById('regUser').value;
+    let e = document.getElementById('regEmail').value;
+    let p = document.getElementById('regPass').value;
+    
+    if(!u || !p || !e) return alert("Por favor llena todos los campos.");
+
+    // Validar formato correo
+    let emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(e)) return alert("⚠️ Por favor ingresa un correo electrónico válido.");
+    
+    let btn = event.target;
+    let originalText = btn.innerText;
+    btn.innerText = "Registrando..."; btn.disabled = true;
+
+    const res = await callApi({ action: "register", usuario: u, pass: p, correo: e });
+    
+    btn.innerText = originalText; btn.disabled = false;
+
+    if(res.status === "pending") { 
+      alert("✅ Registro enviado.\n\nHemos enviado un correo de confirmación a " + e + ".\nEspera la aprobación del administrador."); 
+      location.reload(); 
+    }
+    else if (res.status === "exists") alert("⚠️ Ese nombre de USUARIO ya está registrado.");
+    else if (res.status === "email_exists") alert("⛔ Ese CORREO ya está registrado.");
+    else alert("Error desconocido.");
+  }
+
+  // ADMIN PANEL
+  function showAdminPanel() {
+     document.querySelectorAll('[id^="view-"]').forEach(el => el.classList.add('hidden'));
+     document.getElementById('view-admin').classList.remove('hidden');
+     loadUserList();
+  }
+
+  async function loadUserList() {
+     let tbody = document.getElementById('adminUserTable');
+     const res = await callApi({ action: "getUsers" });
+     tbody.innerHTML = "";
+     if(res.status === "success" && res.data.length > 0) {
+        res.data.forEach(u => {
+           let dotClass = u.estado === 'ACTIVO' ? 'dot-active' : 'dot-pending';
+           let row = `<tr class="user-row" onclick="openAdminAction('${u.nombre}')"><td class="fw-bold">${u.nombre}</td><td><span class="status-dot ${dotClass}"></span>${u.estado}</td><td><span class="badge bg-light text-dark border">${u.rol}</span></td><td><i class="fa-solid fa-ellipsis-vertical text-muted"></i></td></tr>`;
+           tbody.innerHTML += row;
+        });
+     } else { tbody.innerHTML = "<tr><td colspan='4'>Sin datos</td></tr>"; }
+  }
+
+  let adminModal = new bootstrap.Modal(document.getElementById('modalAdminAction'));
+  function openAdminAction(nombre) { selectedUserForAdmin = nombre; document.getElementById('adminModalUser').innerText = nombre; adminModal.show(); }
+  
+  async function executeAdminAction(accion) {
+     if(accion === 'BORRAR' && !confirm("¿SEGURO? Esta acción no se puede deshacer.")) return;
+     document.getElementById('upload-loader').style.display = 'flex';
+     adminModal.hide();
+     const res = await callApi({ action: "adminUser", nombre: selectedUserForAdmin, doAction: accion });
+     document.getElementById('upload-loader').style.display = 'none';
+     alert(res.message);
+     loadUserList();
+  }
+
+  // LÓGICA DE FOTOS E IMÁGENES
+  const inputFoto = document.getElementById('recetaFoto');
+  function previewImage(input) { if (input.files && input.files[0]) { const reader = new FileReader(); reader.onload = function(e) { document.getElementById('previewImg').src = e.target.result; document.getElementById('previewContainer').classList.remove('hidden'); }; reader.readAsDataURL(input.files[0]); } }
+  function clearImage() { inputFoto.value = ''; document.getElementById('previewContainer').classList.add('hidden'); document.getElementById('previewImg').src = ''; }
+  async function getCompressedImage() { if (!inputFoto.files || !inputFoto.files[0]) return ""; try { const options = { maxSizeMB: 0.8, maxWidthOrHeight: 1024, useWebWorker: true }; const compressedFile = await imageCompression(inputFoto.files[0], options); return new Promise((resolve) => { const reader = new FileReader(); reader.onloadend = () => resolve(reader.result); reader.readAsDataURL(compressedFile); }); } catch (e) { return ""; } }
+
+  // GUARDAR / ACTUALIZAR RECETA
+  async function saveRecipe() {
+    let nombre = document.getElementById('recetaNombre').value;
+    if(!nombre || currentRecipe.ings.length === 0) return alert("Falta nombre o ingredientes.");
+    document.getElementById('upload-loader').style.display = 'flex';
+    let base64 = await getCompressedImage();
+    
+    // DECIDIR ACCIÓN
+    let actionType = editingRecipeId ? "updateRecipe" : "saveRecipe";
+
+    const res = await callApi({ 
+        action: actionType, 
+        id: editingRecipeId,
+        usuario: currentUser, 
+        nombre: nombre, 
+        foto: base64, 
+        ingredientes: currentRecipe.ings, 
+        instrucciones: currentRecipe.steps 
+    });
+    
+    document.getElementById('upload-loader').style.display = 'none';
+    if(res.status === "success") { alert(editingRecipeId ? "¡Actualizado con éxito!" : "¡Creado con éxito!"); showDashboard(); } 
+    else { alert("Error: " + res.message); }
+  }
+
+  // CARGAR RECETAS
+  async function loadRecipes() {
+    document.getElementById('recipesContainer').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-warning"></div></div>';
+    const res = await callApi({ action: "getRecipes" });
+    if(res.status === "success") { recipesCache = res.data; renderRecipes(recipesCache); }
+    else { document.getElementById('recipesContainer').innerHTML = "Error cargando recetas."; }
+  }
+  
+  function renderRecipes(lista) {
+    let container = document.getElementById('recipesContainer'); container.innerHTML = "";
+    if(lista.length === 0) { container.innerHTML = "<p class='text-center text-muted'>No hay recetas.</p>"; return; }
+    lista.forEach(r => {
+      let imgUrl = r.foto && r.foto.length > 5 ? r.foto : 'https://via.placeholder.com/400x300?text=Sin+Foto';
+      let html = `<div class="col-md-6 col-lg-4 mb-4"><div class="recipe-card h-100" onclick='openRecipeDetails(${JSON.stringify(r)})'><div class="position-relative"><img src="${imgUrl}" class="card-img-top"><span class="badge-float"><i class="fa-solid fa-clock"></i> Reciente</span></div><div class="card-body"><div class="card-title">${r.nombre}</div><div class="d-flex justify-content-between align-items-center mt-2"><small class="text-muted"><i class="fa-solid fa-user"></i> ${r.autor}</small><span class="badge bg-light text-dark border">${r.ingredientes.length} ingr.</span></div></div></div></div>`;
+      container.innerHTML += html;
+    });
+  }
+  
+  function openRecipeDetails(r) {
+    document.getElementById('modalTitle').innerText = r.nombre; 
+    document.getElementById('modalAuthor').innerText = r.autor; 
+    document.getElementById('modalImg').src = r.foto || 'https://via.placeholder.com/400x300?text=Sin+Foto';
+    
+    let htmlIng = ""; r.ingredientes.forEach(i => { htmlIng += `<span class="ingrediente-pill border"><i class="fa-solid fa-check text-success"></i> ${i.cantidad} ${i.medida} ${i.nombre}</span>`; }); 
+    document.getElementById('modalIngredientes').innerHTML = htmlIng;
+    
+    let htmlPasos = ""; r.instrucciones.forEach(p => { htmlPasos += `<div class="step-box"><h6 class="fw-bold text-dark">${p.seccion}</h6><p class="text-secondary mb-0">${p.paso}</p></div>`; }); 
+    document.getElementById('modalPasos').innerHTML = htmlPasos;
+    
+    // BOTÓN EDITAR (SOLO DUEÑO O ADMIN)
+    let footer = document.getElementById('modalFooter');
+    footer.innerHTML = '<button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>';
+    
+    if (currentUser === r.autor || currentUserRole === "ADMIN") {
+       let btnEdit = document.createElement('button');
+       btnEdit.className = "btn btn-primary ms-2";
+       btnEdit.innerHTML = '<i class="fa-solid fa-pen-to-square"></i> Editar';
+       btnEdit.onclick = function() { loadRecipeForEdit(r); };
+       footer.appendChild(btnEdit);
+    }
+    
+    new bootstrap.Modal(document.getElementById('modalRecipe')).show();
+  }
+
+  // UTILIDADES (AUTOCOMPLETE)
+  const inputIng = document.getElementById('ingNombre');
+  inputIng.addEventListener('input', function() { let val = this.value.toLowerCase(); let sugg = document.getElementById('suggestions'); sugg.innerHTML = ''; if(!val) { sugg.classList.add('hidden'); return; } let matches = allIngredients.filter(i => i.nombre.toLowerCase().includes(val)); matches.forEach(m => { let btn = document.createElement('button'); btn.className = "list-group-item list-group-item-action small"; btn.innerHTML = `${m.nombre} <small class="text-muted">(${m.cat})</small>`; btn.onclick = () => { inputIng.value = m.nombre; sugg.classList.add('hidden'); }; sugg.appendChild(btn); }); sugg.classList.remove('hidden'); });
+  function addIngredient() { let nom = document.getElementById('ingNombre').value; let cant = document.getElementById('ingCant').value; let med = document.getElementById('ingMedida').value; if(nom && cant) { currentRecipe.ings.push({ nombre: nom, cantidad: cant, medida: med }); updateIngListUI(); document.getElementById('ingNombre').value = ""; document.getElementById('ingCant').value = ""; } }
+  function updateIngListUI() { let list = document.getElementById('tempIngList'); list.innerHTML = ""; currentRecipe.ings.forEach((x, i) => { list.innerHTML += `<li class="list-group-item d-flex justify-content-between"><span>${x.cantidad} ${x.medida} <strong>${x.nombre}</strong></span><i class="fa-solid fa-times text-danger" style="cursor:pointer" onclick="currentRecipe.ings.splice(${i},1); updateIngListUI()"></i></li>`; }); }
+  function addStep() { let sec = document.getElementById('stepSection').value || "Paso"; let desc = document.getElementById('stepDesc').value; if(desc) { currentRecipe.steps.push({ seccion: sec, paso: desc }); updateStepListUI(); document.getElementById('stepDesc').value = ""; } }
+  function updateStepListUI() { let div = document.getElementById('tempStepList'); div.innerHTML = ""; currentRecipe.steps.forEach((x, i) => { div.innerHTML += `<div class="border-bottom py-2 d-flex justify-content-between"><small><strong>${x.seccion}:</strong> ${x.paso}</small><i class="fa-solid fa-times text-danger" onclick="currentRecipe.steps.splice(${i},1); updateStepListUI()"></i></div>`; }); }
+  function filterRecipes() { let term = document.getElementById('searchRecipe').value.toLowerCase(); let filtered = recipesCache.filter(r => r.nombre.toLowerCase().includes(term) || r.ingredientes.some(i => i.nombre.toLowerCase().includes(term))); renderRecipes(filtered); }
+</script>
+</body>
+</html>
